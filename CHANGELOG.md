@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 — Clear answers on a site with no database
+
+### Fixed
+- On a deployment with no database (the current public demo), `/api/upload/:token` answered **500**. It now answers **410** for a malformed link, checked before anything else, and **503** with a plain message for a well-formed one.
+- Members' and sign-in routes (`/api/me`, `/api/clients`, `/api/cases/*`, `/api/auth/*`) also answer **503** (`code: workspace_off`) instead of 500 there. The workspace screen already shows "isn't available" for a 503.
+
 ## 0.5.0 — Client upload link (SaaS plan M3)
 
 ### Added

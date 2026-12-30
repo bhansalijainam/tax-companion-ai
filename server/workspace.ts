@@ -7,7 +7,7 @@ import type { Pool } from 'pg';
 import { emptyCase } from '../src/ai/pipeline.js';
 import { getAuth, resolveMember, type Member } from './auth.js';
 import { ClientProfileSchema, parseCaseFile } from './caseSchema.js';
-import { getPool } from './db/pool.js';
+import { getPool, workspaceEnabled } from './db/pool.js';
 import { ConflictError, ForbiddenError, GoneError, isTokenShaped, LockedError, NotFoundError, Repo, ValidationError } from './db/repo.js';
 import { contentMatchesType, isDocKind, MAX_FILE_BYTES, normaliseMime, safeFileName } from '../src/domain/upload.js';
 
@@ -38,6 +38,8 @@ type Handler = (req: Request, m: Member, repo: Repo, params: Record<string, stri
 export function withMember(fn: Handler, pool?: Pool) {
   return async (req: Request, params: Record<string, string> = {}): Promise<Response> => {
     try {
+      // A demo-only deployment has no database: 503 with a reason, not a 500
+      if (!pool && !workspaceEnabled()) return json({ error: 'The practice workspace isn’t set up on this site.', code: 'workspace_off' }, 503);
       const db = pool ?? getPool();
       const r = await resolveMember(req, db);
       if (!r.ok) return json({ error: r.error }, r.status);
@@ -118,6 +120,8 @@ export const caseFileHandler: Handler = async (req, m, repo, { id, docId }) => {
   });
 };
 
+const UPLOADS_OFF = 'Document uploads aren’t switched on for this site yet. Please send your documents to your CA another way.';
+
 const TOO_LARGE = 'That file is larger than 4 MB. Send a smaller copy, or a photo of each page.';
 
 const safeDecode = (v: string) => { try { return decodeURIComponent(v); } catch { return v; } };
@@ -157,12 +161,15 @@ const publicJson = (body: unknown, status = 200) =>
  */
 export async function clientUploadHandler(req: Request, token: string, pool?: Pool): Promise<Response> {
   try {
+    if (req.method !== 'GET' && req.method !== 'POST') return publicJson({ error: 'Method not allowed' }, 405);
+    // Cheap checks first: a malformed token is gone whatever else is true, and is
+    // answered before any database or body access
+    if (!isTokenShaped(token)) return publicJson({ error: new GoneError().message }, 410);
+    // A demo-only deployment has no database: say so plainly instead of failing with a 500
+    if (!pool && !workspaceEnabled()) return publicJson({ error: UPLOADS_OFF }, 503);
     const repo = new Repo(pool ?? getPool());
     if (req.method === 'GET') return publicJson(await repo.getUploadRequest(token));
-    if (req.method !== 'POST') return publicJson({ error: 'Method not allowed' }, 405);
 
-    // Cheap checks first: no body is read for a malformed token or a declared oversize file
-    if (!isTokenShaped(token)) return publicJson({ error: new GoneError().message }, 410);
     const declared = Number(req.headers.get('content-length') ?? '0');
     if (declared > MAX_FILE_BYTES) return publicJson({ error: TOO_LARGE }, 413);
     const name = safeFileName(safeDecode(req.headers.get('x-file-name') ?? 'document'));
@@ -196,7 +203,10 @@ export function handleAuth(req: Request, pool?: Pool): Promise<Response> {
 /** Path router shared by Vercel functions and the Vite dev middleware. */
 export function routeWorkspace(req: Request, pool?: Pool): Promise<Response> | null {
   const path = new URL(req.url).pathname;
-  if (path.startsWith('/api/auth/')) return handleAuth(req, pool);
+  if (path.startsWith('/api/auth/')) {
+    if (!pool && !workspaceEnabled()) return Promise.resolve(json({ error: 'Sign-in isn’t set up on this site.', code: 'workspace_off' }, 503));
+    return handleAuth(req, pool);
+  }
   if (path === '/api/me') return withMember(meHandler, pool)(req);
   if (path === '/api/clients') return withMember(clientsHandler, pool)(req);
   let m = path.match(/^\/api\/cases\/([^/]+)$/);
