@@ -1,7 +1,9 @@
 # Demo script: practice dashboard (M2)
 
 For a 10-minute session with a practising CA. Goal: learn what to build next, not to sell.
-Open `/practice` on the deployed site (no login). Press **Reset demo** before you start.
+Two ways to run it:
+- **Signed in (the real product):** open the site, press **Sign in**, and use the demo login (see `docs/DEPLOY.md`). The firm is shared, so anything you change stays for the next person.
+- **No login:** open `/practice`. Everything stays in your browser; press **Reset demo** before you start.
 
 ## Walkthrough (5 minutes)
 
