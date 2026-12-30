@@ -69,7 +69,7 @@ function DemoDashboard() {
         />
 
         <p className="text-xs text-muted-foreground flex items-center gap-1">
-          Single-case walkthrough with the AI assistant and evals: <Link to="/" className="underline inline-flex items-center gap-0.5">open it <ArrowRight className="w-3 h-3" /></Link>
+          Single-case walkthrough with the AI assistant and evals: <Link to="/walkthrough" className="underline inline-flex items-center gap-0.5">open it <ArrowRight className="w-3 h-3" /></Link>
         </p>
       </main>
 

@@ -71,6 +71,21 @@ d('workspace API (Better Auth + Postgres)', () => {
     expect(me.body.member).toMatchObject({ firmId: A.firmId, role: 'partner', email: A.email });
   });
 
+  it('signing in again lands in the partner\u2019s own firm, not firm setup', async () => {
+    const fresh = await call('/api/auth/sign-in/email', { method: 'POST', body: { email: A.email, password: 'correct horse battery' } });
+    expect(fresh.status).toBe(200);
+    const cookie = cookieFrom(fresh.cookies);
+    const me = await call('/api/me', { cookie });
+    expect(me.status).toBe(200);
+    expect(me.body.member).toMatchObject({ firmId: A.firmId, role: 'partner' });
+  });
+
+  it('a user with no firm still gets the firm-setup answer', async () => {
+    const email = `nofirm-${run}@example.test`;
+    const up = await call('/api/auth/sign-up/email', { method: 'POST', body: { email, password: 'correct horse battery', name: 'No Firm' } });
+    expect((await call('/api/me', { cookie: cookieFrom(up.cookies) })).status).toBe(403);
+  });
+
   it('isolates firms end to end', async () => {
     const created = await call('/api/clients', { method: 'POST', cookie: A.cookie, body: { name: 'Rahul Sharma', pan: 'aaapz9999z', fy: '2024-25' } });
     expect(created.status).toBe(201);

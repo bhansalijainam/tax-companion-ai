@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 — Ready to demo with sign-in
+
+### Added
+- **Home page** at `/` with the three ways in: sign in (`/app`), the practice demo (`/practice`) and the AI walkthrough (now at `/walkthrough`).
+- **Seeded demo firm.** With `DEMO_ACCOUNT_EMAIL` and `DEMO_ACCOUNT_PASSWORD` set, each deploy makes sure one demo partner exists with a firm and the ten sample clients at their stages. Idempotent: an existing account is left alone. Also `npm run db:seed-demo`.
+- **Supabase works with no extra setup.** Supabase's public root certificate ("Supabase Root 2021 CA") is bundled and used for `*.supabase.co` / `*.supabase.com` hosts, so TLS stays verified without `DATABASE_SSL_CA` (which still wins when set).
+- `docs/DEPLOY.md`: what to set in Vercel, and how to check it worked.
+
+### Fixed
+- **Signing in again opened "Set up your firm".** A new session had no active firm, so a returning partner could create a second firm by mistake. New sessions now start in the user's most recent firm.
+
 ## 0.5.0 — Client upload link (SaaS plan M3)
 
 ### Added

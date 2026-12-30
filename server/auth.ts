@@ -25,6 +25,22 @@ export function authOptions(pool: Pool): BetterAuthOptions {
     ],
     // Session cookie cache stays off: the active firm must be read fresh on every request.
     session: { cookieCache: { enabled: false } },
+    databaseHooks: {
+      session: {
+        create: {
+          // A new session (signing in again) starts in the user's most recent firm. Without
+          // this, a returning partner saw "Set up your firm" and could create a second one.
+          before: async (session) => {
+            if ((session as { activeOrganizationId?: string | null }).activeOrganizationId) return;
+            const { rows } = await pool.query<{ organizationId: string }>(
+              `select "organizationId" from member where "userId" = $1 order by "createdAt" desc limit 1`,
+              [session.userId],
+            );
+            if (rows[0]) return { data: { ...session, activeOrganizationId: rows[0].organizationId } };
+          },
+        },
+      },
+    },
     // Sessions also gate paid AI routes, so keep Better Auth's own rate limiting on.
     // Tests sign up many users in parallel files; only the test runner can turn the limiter off
     rateLimit: { enabled: !(process.env.NODE_ENV === 'test' && process.env.AUTH_RATE_LIMIT === 'off'), storage: 'database' },

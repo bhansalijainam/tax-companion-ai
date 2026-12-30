@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { databaseUrl, migrationUrl, poolConfig } from './pool.js';
+import { databaseUrl, migrationUrl, poolConfig, isSupabaseHost } from './pool.js';
+import { SUPABASE_ROOT_CA } from './supabaseCa.js';
 
 describe('database URL selection', () => {
   it('supports Neon / Prisma names, pooled first at runtime', () => {
@@ -31,5 +32,20 @@ describe('TLS', () => {
     expect(cfg.ssl).toEqual({ ca: '-----BEGIN CERTIFICATE-----\nABC\n-----END CERTIFICATE-----', rejectUnauthorized: true });
     expect(cfg.connectionString).not.toContain('sslmode');
     expect(cfg.connectionString).toContain('x=1');
+  });
+
+  it('verifies Supabase hosts against the bundled Supabase root CA by default', () => {
+    for (const url of ['postgres://u:p@aws-0-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require', 'postgres://u:p@db.abc.supabase.co:5432/postgres']) {
+      const cfg = poolConfig(url, {});
+      expect(cfg.ssl).toEqual({ ca: SUPABASE_ROOT_CA, rejectUnauthorized: true });
+      expect(cfg.connectionString).not.toContain('sslmode');
+    }
+    expect(SUPABASE_ROOT_CA).toMatch(/^-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----$/);
+  });
+
+  it('lets DATABASE_SSL_CA override the bundled CA, and leaves other hosts alone', () => {
+    expect(poolConfig('postgres://u:p@db.abc.supabase.co:5432/postgres', { DATABASE_SSL_CA: 'X' }).ssl).toEqual({ ca: 'X', rejectUnauthorized: true });
+    expect(isSupabaseHost('postgres://u:p@evil-supabase.co.example.com/db')).toBe(false);
+    expect(poolConfig('postgres://u:p@ep-x.neon.tech/db?sslmode=require', {}).ssl).toBeUndefined();
   });
 });

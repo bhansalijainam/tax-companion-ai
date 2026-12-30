@@ -77,7 +77,7 @@ export function SignInScreen({ note, onDone }: { note?: string; onDone?: () => v
           {mode === 'in' ? 'Create an account' : 'Sign in'}
         </button>
       </p>
-      <p className="text-xs text-muted-foreground text-center"><a className="underline" href="/">Try the demo without an account</a></p>
+      <p className="text-xs text-muted-foreground text-center"><a className="underline" href="/practice">Try the demo without an account</a></p>
     </Shell>
   );
 }
